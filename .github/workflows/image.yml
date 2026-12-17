@@ -1,0 +1,51 @@
+# Build Image
+
+name: Build Image
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - image/**
+      - dist/yunshu-headless-arm64/**
+      - .github/workflows/image.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/yunshu
+
+jobs:
+  build:
+    # 公共仓库的 arm64 原生 runner（Dockerfile 固定 linux/arm64，无需 QEMU）
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: image/Dockerfile
+          platforms: linux/arm64
+          push: true
+          # provenance/sbom 关掉：产物 manifest 是单层清单，
+          # rootfs 侧按 digest 固化时不需要 attestation
+          provenance: false
+          sbom: false
+          tags: |
+            ${{ env.IMAGE }}:arm64
+            ${{ env.IMAGE }}:sha-${{ github.sha }}
+
+      - name: 输出镜像 digest
+        run: docker buildx imagetools inspect "${{ env.IMAGE }}:arm64"
