@@ -45,7 +45,12 @@ COPY --from=builder /usr/bin/openssl /usr/bin/openssl
 # nft：daemon/libtunnel 配置网络；busybox 没有 nft applet
 COPY --from=builder /usr/sbin/nft /usr/sbin/nft
 
-# 共享库：payload 的 NEEDED（libgcc_s/libz）
+# bash：entrypoint/login/connect 脚本 shebang 是 #!/bin/bash，
+# busybox 基座没有 bash；它只额外依赖 libtinfo（下面已拷）和基座 libc。
+COPY --from=builder /usr/bin/bash /usr/bin/bash
+RUN ln -sfn /usr/bin/bash /bin/bash
+
+# 共享库：payload 的 NEEDED（libgcc_s/libz/libdl）
 # + openssl（libssl/libcrypto，update-ca-certificates 用）
 # + nft 依赖链（libnftables/libnftnl/libmnl/libgmp/libjansson/libxtables/libedit/libbsd/libtinfo/libmd）
 # 拷到 /lib/aarch64-linux-gnu：busybox 基座的 ld.so 默认搜索路径是
@@ -55,6 +60,7 @@ COPY --from=builder /usr/sbin/nft /usr/sbin/nft
 COPY --from=builder \
     /usr/lib/aarch64-linux-gnu/libgcc_s.so.1 \
     /usr/lib/aarch64-linux-gnu/libz.so.1 \
+    /usr/lib/aarch64-linux-gnu/libdl.so.2 \
     /usr/lib/aarch64-linux-gnu/libzstd.so.1 \
     /usr/lib/aarch64-linux-gnu/libssl.so.3 \
     /usr/lib/aarch64-linux-gnu/libcrypto.so.3 \
