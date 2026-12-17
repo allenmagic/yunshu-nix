@@ -64,10 +64,13 @@ if [ "${LOGIN_ON_START}" = "1" ] && [ ! -f "${MARKER}" ]; then
 fi
 
 if [ "${LOGIN_ON_START}" = "1" ]; then
+    # busybox httpd 代替 mini_httpd：-f 前台运行（由 _supervise 监管），
+    # -h 指定文档目录。busybox 没有 mini_httpd 的 -h 绑定地址选项，
+    # 绑定地址写成 -p IP:PORT。
     if [ -n "${HTTP_ADDR}" ] && [ "${HTTP_ADDR}" != "0.0.0.0" ]; then
-        _supervise login-http /usr/sbin/mini_httpd -D -u root -p "${HTTP_PORT}" -h "${HTTP_ADDR}" -d "${STATE}/login-www"
+        _supervise login-http busybox httpd -f -u root -p "${HTTP_ADDR}:${HTTP_PORT}" -h "${STATE}/login-www"
     else
-        _supervise login-http /usr/sbin/mini_httpd -D -u root -p "${HTTP_PORT}" -d "${STATE}/login-www"
+        _supervise login-http busybox httpd -f -u root -p "${HTTP_PORT}" -h "${STATE}/login-www"
     fi
     _supervise connect /usr/local/bin/yunshu-connect.sh
 fi
