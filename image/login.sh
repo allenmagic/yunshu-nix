@@ -88,16 +88,23 @@ done
 _rc="${PIPESTATUS[1]:-1}"
 _url="$(cat "${URL_FILE}" 2>/dev/null || true)"
 
-if [ "${_rc}" -eq 0 ]; then
+# yunshu -l 在 SSO 超时（输出 Login failed: Login timeout...）时退出码仍是 0，
+# 不能只看 rc；必须用 -i 确认已经真正拿到登录态（未登录时为“用户未登录”）。
+_authed() {
+    ! "${BIN}" -i 2>&1 | grep -q "用户未登录"
+}
+
+if [ "${_rc}" -eq 0 ] && _authed; then
     touch "${MARKER}"
     _write_status authenticated "login succeeded" "${_url}"
     _render authenticated "${_url}"
     echo "[login] 登录成功"
-else
-    _write_status error "yunshu exited with ${_rc}" "${_url}"
-    _render error "${_url}"
-    echo "[login] 登录失败（rc=${_rc}），登录链接: ${_url}" >&2
+    sleep 3
+    exit 0
 fi
 
+_write_status error "login failed or timeout (rc=${_rc})" "${_url}"
+_render error "${_url}"
+echo "[login] 登录失败：未检测到有效登录态（rc=${_rc}），登录链接: ${_url}" >&2
 sleep 3
-exit "${_rc}"
+exit 1
